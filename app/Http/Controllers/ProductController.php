@@ -9,10 +9,24 @@ use Illuminate\Support\Facades\Auth;
 
 class ProductController extends Controller
 {
+    public function list()
+    {
+        $products = Product::with(['user', 'comments.user'])->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => $products,
+        ]);
+    }
+
     public function create(Request $request)
     {
-        if (!Auth::check()) {
-            return redirect('/login')->with('error', 'Please login');
+        $user = Auth::guard('sanctum')->user();
+
+        if (!$user) {
+            return response()->json([
+                'error' => 'Unauthenticated.'
+            ], 401);
         }
 
         $request->validate([
@@ -25,16 +39,65 @@ class ProductController extends Controller
             'name' => $request->name,
             'description' => $request->description,
             'price' => $request->price,
-            'user_id' => Auth::id(),
+            'user_id' => $user->id,
         ]);
 
-        return redirect()->back()->with('success', 'Product created successfully!');
+        return response()->json([
+            'success' => true,
+            'message' => 'Product created successfully!',
+            'data' => $product,
+        ], 201);
     }
 
-    public function list()
+    public function update(Request $request)
     {
-        $products = Product::with(['user', 'comments.user'])->get();
+        $user = Auth::guard('sanctum')->user();
 
-        return view('home', compact('products'));
+        if (!$user) {
+            return response()->json([
+                'error' => 'Unauthenticated.'
+            ], 401);
+        }
+
+        $product = Product::where('user_id', $user->id)->first();
+
+        $request->validate([
+            'name'    => '',
+            'description'    => '',
+            'price'    => '',
+        ]);
+
+        $product->update([
+            'name' => $request->name,
+            'description' => $request->description,
+            'price' => $request->price,
+            'user_id' => $user->id,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Product update successfully!',
+            'data' => $product,
+        ], 201);
+    }
+
+    public function delete(Request $request)
+    {
+        $user = Auth::guard('sanctum')->user();
+
+        if (!$user) {
+            return response()->json([
+                'error' => 'Unauthenticated.'
+            ], 401);
+        }
+
+        $product = Product::where('user_id', $user->id)->first();
+
+        $product->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Product delete successfully!',
+        ], 201);
     }
 }

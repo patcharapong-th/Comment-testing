@@ -23,34 +23,46 @@ class UserController extends Controller
             'password' => Hash::make($request->password),
         ]);
 
-        Auth::login($user);
-
-        return redirect('/login')->with('success', 'Sign up successfully!');
+        return response()->json([
+            'success' => true,
+            'message' => 'Sign up successfully!',
+            'user' => $user,
+        ], 201);
     }
 
     public function login(Request $request)
     {
-        $credentials = $request->validate([
+        $request->validate([
             'email' => 'required|string|email',
             'password' => 'required|string',
         ]);
 
-        if (Auth::attempt($credentials)) {
-            $request->session()->regenerate();
+        $user = User::where('email', $request->email)->first();
 
-            return redirect('/')->with('success', 'เข้าสู่ระบบสำเร็จ');
+        if (!$user || !Hash::check($request->password, $user->password)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'email or password incorrect.'
+            ], 401);
         }
 
-        return redirect()->back()->with('fail', 'อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+        $token = $user->createToken('api_token')->plainTextToken;
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Login successfully!',
+            'user' => $user,
+            'token' => $token
+        ]);
     }
 
     public function logout(Request $request)
     {
-        Auth::logout();
+        $request->user()->currentAccessToken()->delete();
 
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-
-        return redirect('/login')->with('success', 'Logout successfully!');
+        return response()->json([
+            'success' => true,
+            'message' => 'Logout successfully!',
+        ]);
     }
 }

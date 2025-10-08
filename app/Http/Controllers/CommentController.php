@@ -10,8 +10,13 @@ class CommentController extends Controller
 {
     public function create(Request $request)
     {
-        if (!Auth::check()) {
-            return redirect('/login')->with('error', 'Please login');
+
+        $user = Auth::guard('sanctum')->user();
+
+        if (!$user) {
+            return response()->json([
+                'error' => 'Unauthenticated.'
+            ], 401);
         }
 
         $request->validate([
@@ -20,11 +25,21 @@ class CommentController extends Controller
         ]);
 
         $comment = Comment::create([
-            'user_id'    => Auth::id(),
+            'user_id'    => $user->id,
             'product_id' => $request->product_id,
             'comment'    => $request->comment,
         ]);
 
-        return redirect()->back()->with('success', 'เขียนรีวิวสำเร็จ');
+        return response()->json([
+            'success' => true,
+            'message' => 'Comment created successfully.',
+            'data' => [
+                'id' => $comment->id,
+                'user_id' => $comment->user_id,
+                'product_id' => $comment->product_id,
+                'comment' => $comment->comment,
+                'created_at' => $comment->created_at->toDateTimeString(),
+            ]
+        ], 201);
     }
 }
